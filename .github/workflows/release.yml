@@ -1,0 +1,178 @@
+name: Build & Publish Windows Installer
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: 'Publish artifacts to GitHub Releases'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Verify syntax and source hygiene
+        shell: pwsh
+        run: |
+          node -e "
+            const fs = require('fs');
+            const vm = require('vm');
+            const files = ['preload.js', 'main.js', ...fs.readdirSync('src').map(f => 'src/' + f)];
+            for (const f of files) {
+              new vm.Script(fs.readFileSync(f, 'utf8'), { filename: f });
+            }
+            if (!fs.existsSync('assets/icon.ico')) {
+              throw new Error('Missing assets/icon.ico');
+            }
+            console.log('Validated', files.length, 'JS modules + Windows icon');
+          "
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Bake production origin for packaged build
+        if: ${{ vars.SMURFLEAGUE_ORIGIN != '' }}
+        shell: pwsh
+        env:
+          PROD_ORIGIN: ${{ vars.SMURFLEAGUE_ORIGIN }}
+        run: |
+          node -e "
+            const fs = require('fs');
+            const origin = process.env.PROD_ORIGIN.replace(/\/+$/, '');
+            for (const [file, pattern, repl] of [
+              ['preload.js', /^const EXPECTED_APP_ORIGIN = .*?;$/m, 'const EXPECTED_APP_ORIGIN = ' + JSON.stringify(origin) + ';'],
+              ['src/constants.js', /^const APP_ORIGIN = .*?;$/m, 'const APP_ORIGIN = ' + JSON.stringify(origin) + ';']
+            ]) {
+              const src = fs.readFileSync(file, 'utf8');
+              fs.writeFileSync(file, src.replace(pattern, () => repl), 'utf8');
+            }
+          "
+
+      - name: Build Windows NSIS installer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RAW_CSC_LINK: ${{ secrets.WINDOWS_CSC_LINK }}
+          RAW_CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CSC_KEY_PASSWORD }}
+        run: |
+          if ($env:RAW_CSC_LINK) {
+            $env:CSC_LINK = $env:RAW_CSC_LINK
+            $env:CSC_KEY_PASSWORD = $env:RAW_CSC_KEY_PASSWORD
+          }
+          npx electron-builder --win nsis --publish never
+
+      - name: Build Microsoft Store package (.appx)
+        shell: pwsh
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx electron-builder --win appx --publish never --config.directories.output=dist-store
+
+      - name: Generate SHA-256 checksums
+        shell: pwsh
+        run: |
+          $lines = Get-ChildItem -Path "dist/*" -Include *.exe, *.blockmap, latest.yml -File |
+            Sort-Object Name |
+            ForEach-Object {
+              $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash.ToLower()
+              "$hash  $($_.Name)"
+            }
+          $lines | Set-Content -Path dist/SHA256SUMS.txt -Encoding utf8
+          Get-Content dist/SHA256SUMS.txt
+
+      - name: Upload Windows installer artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: smurfleague-windows-installer
+          path: |
+            dist/*.exe
+            dist/*.blockmap
+            dist/latest.yml
+            dist/SHA256SUMS.txt
+
+      - name: Upload Microsoft Store package (.appx)
+        uses: actions/upload-artifact@v4
+        with:
+          name: smurfleague-microsoft-store-package
+          path: |
+            dist-store/*.appx
+            dist-store/*.msix
+
+      - name: Publish GitHub Release
+        if: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.publish_release == true }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RAW_REF_NAME: ${{ github.ref_name }}
+          TARGET_SHA: ${{ github.sha }}
+        run: |
+          $pkgVersion = node -p "require('./package.json').version"
+          $tagName = if ($env:RAW_REF_NAME -like "v*") { $env:RAW_REF_NAME } else { "v$pkgVersion" }
+          $files = Get-ChildItem -Path "dist/*" -Include *.exe, *.blockmap, latest.yml, SHA256SUMS.txt -File | ForEach-Object { $_.FullName }
+          gh release view "$tagName" 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload "$tagName" @files --clobber
+          } else {
+            gh release create "$tagName" @files --title "SmurfLeague HUD $tagName" --target "$env:TARGET_SHA" --generate-notes
+          }
+
+      - name: Check Microsoft Store publishing credentials
+        id: msstore_check
+        if: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.publish_release == true }}
+        shell: pwsh
+        env:
+          MS_TENANT_ID: ${{ secrets.MS_TENANT_ID }}
+          MS_SELLER_ID: ${{ secrets.MS_SELLER_ID }}
+          MS_CLIENT_ID: ${{ secrets.MS_CLIENT_ID }}
+          MS_CLIENT_SECRET: ${{ secrets.MS_CLIENT_SECRET }}
+        run: |
+          if ($env:MS_TENANT_ID -and $env:MS_SELLER_ID -and $env:MS_CLIENT_ID -and $env:MS_CLIENT_SECRET) {
+            "enabled=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          } else {
+            Write-Host "Microsoft Store secrets not configured yet - skipping automatic Partner Center submission."
+            "enabled=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          }
+
+      - name: Set up Microsoft Store CLI
+        if: ${{ steps.msstore_check.outputs.enabled == 'true' }}
+        uses: microsoft/microsoft-store-apppublisher@v1.4
+
+      - name: Publish Microsoft Store package (.appx)
+        if: ${{ steps.msstore_check.outputs.enabled == 'true' }}
+        shell: pwsh
+        env:
+          MS_TENANT_ID: ${{ secrets.MS_TENANT_ID }}
+          MS_SELLER_ID: ${{ secrets.MS_SELLER_ID }}
+          MS_CLIENT_ID: ${{ secrets.MS_CLIENT_ID }}
+          MS_CLIENT_SECRET: ${{ secrets.MS_CLIENT_SECRET }}
+          MS_APP_ID: ${{ secrets.MS_APP_ID }}
+        run: |
+          $appId = if ($env:MS_APP_ID) { $env:MS_APP_ID.Trim() } else { "9PM9B709Z3HS" }
+          $pkg = Get-ChildItem -Path "dist-store/*" -Include *.appx, *.msix -File | Select-Object -First 1
+          if (-not $pkg) {
+            throw "No .appx or .msix package found in dist-store/"
+          }
+          msstore reconfigure --tenantId "$env:MS_TENANT_ID" --sellerId "$env:MS_SELLER_ID" --clientId "$env:MS_CLIENT_ID" --clientSecret "$env:MS_CLIENT_SECRET"
+          if ($LASTEXITCODE -ne 0) {
+            throw "msstore reconfigure failed with exit code $LASTEXITCODE"
+          }
+          msstore publish "$($pkg.FullName)" --appId "$appId"
+          if ($LASTEXITCODE -ne 0) {
+            throw "msstore publish failed with exit code $LASTEXITCODE"
+          }
+

@@ -1,0 +1,85 @@
+{
+  "name": "smurfleague-overlay",
+  "version": "1.6.61",
+  "description": "SmurfLeague borderless transparent Windows HUD overlay for Rocket League",
+  "main": "main.js",
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis",
+    "dist:store": "electron-builder --win appx --publish never",
+    "dist:portable": "electron-builder --win portable",
+    "dist:publish": "electron-builder --win nsis --publish always"
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.9"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "app.smurfleague.hud",
+    "productName": "SmurfLeague HUD",
+    "directories": {
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**/*.js",
+      "assets/**/*",
+      "package.json",
+      "LICENSE"
+    ],
+    "protocols": [
+      {
+        "name": "SmurfLeague HUD",
+        "schemes": [
+          "smurfleague"
+        ]
+      }
+    ],
+    "publish": [
+      {
+        "provider": "github",
+        "releaseType": "release"
+      }
+    ],
+    "win": {
+      "icon": "assets/icon.ico",
+      "artifactName": "SmurfLeague-HUD-Setup.${ext}",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "deleteAppDataOnUninstall": false,
+      "differentialPackage": true,
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico"
+    },
+    "appx": {
+      "applicationId": "SmurfLeagueHUD",
+      "identityName": "SmurfLeague.SmurfLeagueHUD",
+      "publisher": "CN=BAAE0694-FBF3-44F1-AC29-194E182FDE23",
+      "publisherDisplayName": "SmurfLeague",
+      "displayName": "SmurfLeague HUD",
+      "backgroundColor": "#0B0F17",
+      "artifactName": "SmurfLeague-HUD-Store-${version}.${ext}",
+      "languages": [
+        "en-US"
+      ],
+      "setBuildNumber": false
+    }
+  }
+}

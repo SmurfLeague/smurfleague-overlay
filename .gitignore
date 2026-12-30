@@ -1,0 +1,15 @@
+node_modules/
+dist/
+dist-store/
+out/
+release/
+*.log
+hud.pid
+hud-config.json
+beta-invite.json
+runtime/
+runtime-old/
+runtime-next/
+runtime-download.zip
+.DS_Store
+Thumbs.db

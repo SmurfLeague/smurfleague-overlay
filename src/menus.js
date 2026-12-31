@@ -31,7 +31,8 @@ const {
   normalizeReplayVisibility,
 } = require('./state');
 const { saveConfig, getOverlayUrl, pushDesktopState } = require('./configStore');
-const { maskBallchasingKey } = require('./security');
+const { maskBallchasingKey, openSafeExternalUrl } = require('./security');
+const PATREON_MEMBERSHIP_URL = 'https://www.patreon.com/c/smurfleague/membership';
 const {
   getCurrentCardScaledSize,
   underMatchTimerBounds,
@@ -648,6 +649,12 @@ function buildSettingsMenu() {
       },
     },
     { type: 'separator' },
+    {
+      label: 'Support on Patreon...',
+      click: () => {
+        openSafeExternalUrl(PATREON_MEMBERSHIP_URL);
+      },
+    },
     ...(state.accountAuthToken
       ? [
           {

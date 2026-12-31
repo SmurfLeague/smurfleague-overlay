@@ -1,7 +1,7 @@
 const crypto = require('crypto');
 const os = require('os');
 
-const APP_VERSION = process.env.SMURFLEAGUE_VERSION || '1.6.62';
+const APP_VERSION = process.env.SMURFLEAGUE_VERSION || '1.6.63';
 const TARGET_ELECTRON_VER = '45.8.2';
 const RUNTIME_UPGRADE_COOLDOWN_MS = 6 * 60 * 60 * 1000;
 const ROOM_CODE = (process.env.SMURFLEAGUE_ROOM_CODE || 'LIVE')

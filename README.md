@@ -53,7 +53,7 @@ This produces `dist/SmurfLeague-HUD-Setup.exe` (Windows `x64`), `dist/latest.yml
 
 1. Push updates to the public GitHub repository (`SmurfLeague/smurfleague-overlay`).
 2. Optionally set repository variable `SMURFLEAGUE_ORIGIN=https://smurf-league.com`.
-3. Tag and push a release (`git tag v1.6.62 && git push origin v1.6.62`) or trigger `.github/workflows/release.yml` manually to build `SmurfLeague-HUD-Setup.exe`, generate `SHA256SUMS.txt`, and publish to GitHub Releases.
+3. Tag and push a release (`git tag v1.6.63 && git push origin v1.6.63`) or trigger `.github/workflows/release.yml` manually to build `SmurfLeague-HUD-Setup.exe`, generate `SHA256SUMS.txt`, and publish to GitHub Releases.
 
 ## Code signing policy
 

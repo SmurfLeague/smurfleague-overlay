@@ -1,6 +1,6 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
-const DESKTOP_VERSION = process.env.SMURFLEAGUE_VERSION || '1.6.63';
+const DESKTOP_VERSION = process.env.SMURFLEAGUE_VERSION || '1.6.64';
 const EXPECTED_APP_ORIGIN = (process.env.SMURFLEAGUE_ORIGIN || 'https://smurf-league.com').replace(/\/+$/, '');
 
 const isTrustedAppOrigin = (() => {

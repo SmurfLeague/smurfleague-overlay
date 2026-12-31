@@ -302,6 +302,7 @@ function parseFullReplayHeaderLocal(buf) {
       orangeGoals,
       players,
       localPlayerRlId,
+      recorderName: headerPlayerName || null,
     };
   } catch {
     return null;

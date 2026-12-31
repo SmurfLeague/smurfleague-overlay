@@ -1,6 +1,6 @@
 {
   "name": "smurfleague-overlay",
-  "version": "1.6.63",
+  "version": "1.6.64",
   "description": "SmurfLeague borderless transparent Windows HUD overlay for Rocket League",
   "main": "main.js",
   "license": "GPL-3.0-only",

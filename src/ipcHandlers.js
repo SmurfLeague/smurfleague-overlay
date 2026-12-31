@@ -840,6 +840,12 @@ function registerIpcHandlers() {
       quota: resp.json.quota || undefined,
       parsed: {
         ...resp.json.parsed,
+        ...(!resp.json.parsed.recorderName && localParsed && localParsed.recorderName
+          ? { recorderName: localParsed.recorderName }
+          : {}),
+        ...(localParsed && localParsed.localPlayerRlId
+          ? { localPlayerRlId: localParsed.localPlayerRlId }
+          : {}),
         manualUpload: true,
         excludeFromTracking: !includeInTracking,
       },
